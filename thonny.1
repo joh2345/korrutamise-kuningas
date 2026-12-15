@@ -1,0 +1,799 @@
+
+import tkinter as tk
+from tkinter import messagebox, simpledialog
+import random
+import json
+import os
+
+# ==================================================
+# KORRUTAMISE KUNINGAS 8.1
+# ==================================================
+
+ROOT = tk.Tk()
+ROOT.title("Korrutamise Kuningas 8.1")
+ROOT.geometry("1000x700")
+ROOT.minsize(750, 550)
+ROOT.configure(bg="#18243a")
+
+TAUST = "#18243a"
+KOLLANE = "#ffdc55"
+VALGE = "#ffffff"
+ROHELINE = "#65e5a0"
+SININE = "#315b91"
+PUNANE = "#ff5555"
+FONT = ("Consolas", 15, "bold")
+BIG = ("Consolas", 27, "bold")
+
+SAVE = "kuningas_8_salvestus.json"
+täisekraan = False
+
+# ==================================================
+# TÄISEKRAAN
+# ==================================================
+
+def vaheta_täisekraani(event=None):
+    global täisekraan
+    täisekraan = not täisekraan
+    ROOT.attributes("-fullscreen", täisekraan)
+
+def välju_täisekraanist(event=None):
+    global täisekraan
+    if täisekraan:
+        täisekraan = False
+        ROOT.attributes("-fullscreen", False)
+
+ROOT.bind_all("<F11>", vaheta_täisekraani)
+ROOT.bind_all("<Escape>", välju_täisekraanist)
+
+# ==================================================
+# KOSTÜÜMID
+# ==================================================
+
+KOSTUUMID = [
+    ("Sinine", 0, "#2878d0"),
+    ("Punane", 50, "#d83232"),
+    ("Kuldne", 100, "#e6b82e"),
+    ("Roheline", 120, "#32934c"),
+    ("Jääloss", 150, "#8eeaff"),
+    ("Tulekuningas", 200, "#f06425"),
+    ("Ninja", 250, "#292939"),
+    ("Rüütel", 300, "#9ca7b5"),
+    ("Võlur", 350, "#914bd0"),
+    ("Draakon", 500, "#39a64b"),
+    ("Teemant", 750, "#55e5e5"),
+    ("Kuningas", 1000, "#f3ca35"),
+    ("Kuu rüütel", 400, "#aaaaff"),
+    ("Äikese sõdalane", 450, "#ffe033"),
+    ("Vikerkaar", 500, "#ff66cc"),
+    ("Samurai", 550, "#a83232"),
+    ("Kosmosekangelane", 600, "#5365c9"),
+    ("Kummitus", 650, "#d9e8ff"),
+    ("Piraat", 700, "#75452b"),
+    ("Kristall", 800, "#55e5e5"),
+    ("Varjukuningas", 900, "#48345f"),
+    ("Legendaarne kuningas", 1500, "#ffb000")
+]
+
+SALAJASED_KOSTUUMID = [
+    ("Müstiline kuningas", 1000, "#bd65ff"),
+    ("Kuldlohe", 2000, "#ff9900"),
+    ("Galaktika meister", 3000, "#45e5ff"),
+    ("Igavene kuningas", 5000, "#ffffff")
+]
+
+KÕIK_KOSTUUMID = KOSTUUMID + SALAJASED_KOSTUUMID
+
+SALAJASED_TINGIMUSED = {
+    "Müstiline kuningas": 1000,
+    "Kuldlohe": 2000,
+    "Galaktika meister": 3000,
+    "Igavene kuningas": 5000
+}
+
+# ==================================================
+# SALVESTAMINE
+# ==================================================
+
+def algandmed():
+    return {
+        "mündid": 0,
+        "tase": 1,
+        "punktid": 0,
+        "kostuum": "Sinine",
+        "kostüümid": ["Sinine"],
+        "boonus_kasutatud": False
+    }
+
+def lae():
+    if os.path.exists(SAVE):
+        try:
+            with open(SAVE, "r", encoding="utf-8") as f:
+                d = json.load(f)
+
+            if not isinstance(d, dict):
+                return algandmed()
+
+            tulemus = algandmed()
+            tulemus["mündid"] = max(0, int(d.get("mündid", 0)))
+            tulemus["tase"] = max(1, min(5, int(d.get("tase", 1))))
+            tulemus["punktid"] = max(0, int(d.get("punktid", 0)))
+
+            omatud = d.get("kostüümid", ["Sinine"])
+            if not isinstance(omatud, list):
+                omatud = ["Sinine"]
+
+            # Säilitame ainult mängus olemasolevad kostüümid.
+            tulemus["kostüümid"] = [
+                n for n in omatud
+                if any(k[0] == n for k in KÕIK_KOSTUUMID)
+            ]
+
+            if "Sinine" not in tulemus["kostüümid"]:
+                tulemus["kostüümid"].append("Sinine")
+
+            aktiivne = d.get("kostuum", "Sinine")
+            if aktiivne not in tulemus["kostüümid"]:
+                aktiivne = "Sinine"
+
+            tulemus["kostuum"] = aktiivne
+            tulemus["boonus_kasutatud"] = bool(
+                d.get("boonus_kasutatud", False)
+            )
+
+            return tulemus
+
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            return algandmed()
+
+    return algandmed()
+
+data = lae()
+
+def salvesta():
+    try:
+        with open(SAVE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+    except OSError:
+        messagebox.showerror(
+            "Salvestamise viga",
+            "Mängu salvestamine ebaõnnestus!"
+        )
+
+# ==================================================
+# EKRAANI ABIFUNKTSIOONID
+# ==================================================
+
+def puhasta():
+    ROOT.unbind_all("<MouseWheel>")
+    for widget in ROOT.winfo_children():
+        widget.destroy()
+
+def pealkiri(tekst):
+    tk.Label(
+        ROOT,
+        text=tekst,
+        font=BIG,
+        bg=TAUST,
+        fg=KOLLANE
+    ).pack(pady=12)
+
+def info(tekst, värv=VALGE):
+    tk.Label(
+        ROOT,
+        text=tekst,
+        font=FONT,
+        bg=TAUST,
+        fg=värv
+    ).pack(pady=4)
+
+def nupp(tekst, tegevus, värv=SININE):
+    tk.Button(
+        ROOT,
+        text=tekst,
+        command=tegevus,
+        font=FONT,
+        bg=värv,
+        fg=VALGE,
+        activebackground="#477fc0",
+        activeforeground=VALGE,
+        width=27,
+        relief="raised",
+        bd=3,
+        cursor="hand2"
+    ).pack(pady=5)
+
+# ==================================================
+# PIXEL-ART KANGELANE
+# ==================================================
+
+def joonista_kangelane(parent=ROOT):
+    nimi = data["kostuum"]
+
+    värv = next(
+        (v for n, h, v in KÕIK_KOSTUUMID if n == nimi),
+        "#2878d0"
+    )
+
+    canvas = tk.Canvas(
+        parent,
+        width=180,
+        height=145,
+        bg=TAUST,
+        highlightthickness=0
+    )
+    canvas.pack(pady=2)
+
+    # Vari ja jalad
+    canvas.create_oval(
+        45, 125, 135, 140,
+        fill="#101725", outline=""
+    )
+    canvas.create_rectangle(
+        65, 100, 85, 130,
+        fill="#70452b", outline=""
+    )
+    canvas.create_rectangle(
+        100, 100, 120, 130,
+        fill="#70452b", outline=""
+    )
+
+    # Keha ja käed
+    canvas.create_rectangle(
+        55, 60, 130, 110,
+        fill=värv, outline="#111111", width=3
+    )
+    canvas.create_rectangle(
+        40, 65, 60, 100,
+        fill=värv, outline="#111111", width=2
+    )
+    canvas.create_rectangle(
+        125, 65, 145, 100,
+        fill=värv, outline="#111111", width=2
+    )
+
+    # Pea ja juuksed
+    canvas.create_rectangle(
+        65, 15, 120, 70,
+        fill="#f1c39b", outline="#111111", width=3
+    )
+    canvas.create_rectangle(
+        65, 12, 120, 28,
+        fill="#5b351f", outline=""
+    )
+
+    # Silmad
+    canvas.create_rectangle(76, 38, 86, 47, fill="#111111")
+    canvas.create_rectangle(101, 38, 111, 47, fill="#111111")
+
+    # Kuningakroon
+    if nimi in ["Kuningas", "Kuldne", "Müstiline kuningas",
+                "Igavene kuningas", "Legendaarne kuningas"]:
+        canvas.create_polygon(
+            65, 20, 65, 0, 82, 12, 92, -2,
+            105, 12, 120, 0, 120, 20,
+            fill="#ffd700", outline="white", width=2
+        )
+
+    elif nimi in ["Võlur", "Müstiline kuningas"]:
+        canvas.create_polygon(
+            60, 20, 92, -5, 125, 20,
+            fill="#914bd0", outline="white", width=2
+        )
+
+    elif nimi in ["Draakon", "Kuldlohe"]:
+        sarv = "#ff9900" if nimi == "Kuldlohe" else "#39a64b"
+        canvas.create_polygon(
+            67, 25, 55, 0, 85, 15, fill=sarv
+        )
+        canvas.create_polygon(
+            118, 25, 130, 0, 100, 15, fill=sarv
+        )
+
+    elif nimi == "Ninja":
+        canvas.create_rectangle(
+            65, 32, 120, 48, fill="#151515", outline=""
+        )
+
+    elif nimi == "Kuu rüütel":
+        canvas.create_oval(
+            75, 0, 115, 30, fill="#aaaaff", outline="white"
+        )
+
+    elif nimi == "Äikese sõdalane":
+        canvas.create_polygon(
+            65, 20, 85, 0, 92, 15, 110, -5, 120, 20,
+            fill="#ffe033", outline="white"
+        )
+
+    elif nimi == "Samurai":
+        canvas.create_rectangle(
+            60, 10, 125, 25, fill="#a83232", outline="white"
+        )
+
+    elif nimi == "Kosmosekangelane":
+        canvas.create_oval(
+            60, 5, 125, 70, outline="#55e5e5", width=4
+        )
+
+    elif nimi == "Kummitus":
+        canvas.create_oval(
+            68, 0, 118, 30, fill="#d9e8ff", outline="white"
+        )
+
+    elif nimi == "Piraat":
+        canvas.create_rectangle(
+            60, 8, 125, 25, fill="#222222", outline="white"
+        )
+
+    elif nimi == "Varjukuningas":
+        canvas.create_polygon(
+            65, 20, 75, -5, 92, 12, 110, -5, 120, 20,
+            fill="#48345f", outline="#aaaaff", width=2
+        )
+
+    elif nimi == "Galaktika meister":
+        canvas.create_oval(
+            58, 2, 127, 72, outline="#45e5ff", width=4
+        )
+
+    elif nimi == "Igavene kuningas":
+        canvas.create_polygon(
+            65, 20, 65, -5, 82, 10, 92, -10,
+            105, 10, 120, -5, 120, 20,
+            fill="#ffffff", outline="#aaaaff", width=3
+        )
+
+    canvas.create_text(
+        90, 140,
+        text=nimi,
+        fill=KOLLANE,
+        font=("Consolas", 10, "bold")
+    )
+
+# ==================================================
+# PEAMENÜÜ
+# ==================================================
+
+def peamenüü():
+    puhasta()
+    pealkiri("KORRUTAMISE KUNINGAS")
+
+    info("VERSIOON 8.1", VALGE)
+    info(
+        f"Mündid: {data['mündid']:,}   Tase: {data['tase']}".replace(",", " "),
+        ROHELINE
+    )
+
+    joonista_kangelane()
+
+    nupp("ALUSTA MÄNGU", maailmakaart)
+    nupp("KOSTÜÜMIPOOD", pood)
+    nupp("SALAJASED KOSTÜÜMID", salajaste_kostüümide_tuba)
+    nupp("SALAJANE PAROOL", sisesta_salajane_parool)
+    nupp("TULEMUSED", tulemused)
+    nupp("TÄISEKRAAN (F11)", vaheta_täisekraani)
+    nupp("VÄLJU", välju)
+
+def välju():
+    salvesta()
+    ROOT.destroy()
+
+# ==================================================
+# KOSTÜÜMIPOOD
+# ==================================================
+
+def pood():
+    puhasta()
+    pealkiri("KUNINGLIK KOSTÜÜMIPOOD")
+    info(f"Mündid: {data['mündid']}", KOLLANE)
+    info(f"Seljas: {data['kostuum']}", ROHELINE)
+
+    väline = tk.Frame(ROOT, bg=TAUST)
+    väline.pack(fill="both", expand=True, padx=90, pady=5)
+
+    canvas = tk.Canvas(väline, bg=TAUST, highlightthickness=0)
+    scrollbar = tk.Scrollbar(
+        väline, orient="vertical", command=canvas.yview
+    )
+
+    nimekiri = tk.Frame(canvas, bg=TAUST)
+    akna_id = canvas.create_window(
+        (0, 0), window=nimekiri, anchor="nw"
+    )
+
+    def uuenda_kerimist(event=None):
+        canvas.configure(scrollregion=canvas.bbox("all"))
+
+    def muuda_laiust(event):
+        canvas.itemconfigure(akna_id, width=event.width)
+
+    nimekiri.bind("<Configure>", uuenda_kerimist)
+    canvas.bind("<Configure>", muuda_laiust)
+    canvas.configure(yscrollcommand=scrollbar.set)
+
+    canvas.pack(side="left", fill="both", expand=True)
+    scrollbar.pack(side="right", fill="y")
+
+    def hiireratas(event):
+        canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    ROOT.bind_all("<MouseWheel>", hiireratas)
+
+    for nimi, hind, värv in KOSTUUMID:
+        if nimi in data["kostüümid"]:
+            tekst = (
+                f"✓ {nimi} - SELJAS"
+                if nimi == data["kostuum"]
+                else f"{nimi} - OLEMAS"
+            )
+            tegevus = lambda n=nimi: vali_kostüüm(n)
+            nupu_värv = "#23864e"
+        else:
+            tekst = f"{nimi} - {hind} münti"
+            tegevus = lambda n=nimi, h=hind: osta_kostüüm(n, h)
+            nupu_värv = SININE
+
+        tk.Button(
+            nimekiri,
+            text=tekst,
+            command=tegevus,
+            font=("Consolas", 13, "bold"),
+            bg=nupu_värv,
+            fg=VALGE,
+            width=34,
+            pady=6,
+            cursor="hand2"
+        ).pack(pady=4)
+
+    tk.Button(
+        ROOT,
+        text="← TAGASI MENÜÜSSE",
+        command=peamenüü,
+        font=FONT,
+        bg="#a33b3b",
+        fg=VALGE,
+        width=25
+    ).pack(side="bottom", pady=9)
+
+def osta_kostüüm(nimi, hind):
+    if nimi in data["kostüümid"]:
+        vali_kostüüm(nimi)
+        return
+
+    if data["mündid"] < hind:
+        messagebox.showwarning(
+            "Münte pole piisavalt",
+            f"{nimi} maksab {hind} münti!"
+        )
+        return
+
+    data["mündid"] -= hind
+    data["kostüümid"].append(nimi)
+    data["kostuum"] = nimi
+    salvesta()
+    pood()
+
+def vali_kostüüm(nimi):
+    if nimi not in data["kostüümid"]:
+        return
+    data["kostuum"] = nimi
+    salvesta()
+    pood()
+
+# ==================================================
+# SALAJASED KOSTÜÜMID
+# ==================================================
+
+def salajaste_kostüümide_tuba():
+    puhasta()
+    pealkiri("SALAJANE KOSTÜÜMIDE TUBA")
+    info("Kogu punkte ja ava legendaarsed kostüümid!", KOLLANE)
+    info(f"Sinu punktid: {data['punktid']}", ROHELINE)
+
+    for nimi, vajalik in SALAJASED_TINGIMUSED.items():
+        if nimi in data["kostüümid"]:
+            tekst = f"{nimi} - OLEMAS"
+            värv = "#23864e"
+            tegevus = lambda n=nimi: vali_salajane(n)
+
+        elif data["punktid"] >= vajalik:
+            tekst = f"AVA: {nimi} ({vajalik} punkti)"
+            värv = SININE
+            tegevus = lambda n=nimi: ava_salajane(n)
+
+        else:
+            tekst = f"{nimi} - vaja {vajalik} punkti"
+            värv = "#555555"
+            tegevus = lambda: None
+
+        tk.Button(
+            ROOT,
+            text=tekst,
+            command=tegevus,
+            font=("Consolas", 12, "bold"),
+            bg=värv,
+            fg=VALGE,
+            width=38,
+            pady=5
+        ).pack(pady=4)
+
+    nupp("TAGASI MENÜÜSSE", peamenüü)
+
+def ava_salajane(nimi):
+    vajalik = SALAJASED_TINGIMUSED[nimi]
+
+    if data["punktid"] < vajalik:
+        messagebox.showwarning(
+            "Veel lukus",
+            f"Vajad {vajalik} punkti!"
+        )
+        return
+
+    if nimi not in data["kostüümid"]:
+        data["kostüümid"].append(nimi)
+
+    data["kostuum"] = nimi
+    salvesta()
+
+    messagebox.showinfo(
+        "SALAJANE KOSTÜÜM AVATUD!",
+        f"Palju õnne! Said kostüümi {nimi}!"
+    )
+    salajaste_kostüümide_tuba()
+
+def vali_salajane(nimi):
+    if nimi in data["kostüümid"]:
+        data["kostuum"] = nimi
+        salvesta()
+        salajaste_kostüümide_tuba()
+
+# ==================================================
+# SALAJANE PAROOL
+# ==================================================
+
+SALAJANE_PAROOL = "KUNINGAS10000000"
+
+def sisesta_salajane_parool():
+    parool = simpledialog.askstring(
+        "Salajane parool",
+        "Sisesta kuninglik salakood:",
+        show="*",
+        parent=ROOT
+    )
+
+    if parool is None:
+        return
+
+    if parool == SALAJANE_PAROOL:
+        if data["boonus_kasutatud"]:
+            messagebox.showinfo(
+                "Salakood",
+                "Seda boonust oled juba kasutanud!"
+            )
+            return
+
+        data["mündid"] += 10000000
+        data["boonus_kasutatud"] = True
+        salvesta()
+
+        messagebox.showinfo(
+            "KUNINGLIK BOONUS!",
+            "Said 10 000 000 münti!"
+        )
+        peamenüü()
+
+    else:
+        messagebox.showerror(
+            "Vale parool",
+            "See salakood ei ole õige!"
+        )
+
+# ==================================================
+# MAAILMAKAART
+# ==================================================
+
+def maailmakaart():
+    puhasta()
+    pealkiri("KUNINGRIIGI KAART")
+
+    maailmad = [
+        "Roheline mets",
+        "Jäine mägi",
+        "Laavakuningriik",
+        "Varjude loss",
+        "Draakoni pesa"
+    ]
+
+    for i, nimi in enumerate(maailmad, 1):
+        avatud = i <= data["tase"]
+
+        tk.Button(
+            ROOT,
+            text=(
+                f"{i}. {nimi} - AVATUD"
+                if avatud
+                else f"{i}. {nimi} - LUKUS"
+            ),
+            command=lambda t=i: alusta_taset(t),
+            font=("Consolas", 15, "bold"),
+            bg="#23864e" if avatud else "#555555",
+            fg=VALGE,
+            width=30,
+            state="normal" if avatud else "disabled"
+        ).pack(pady=5)
+
+    nupp("TAGASI MENÜÜSSE", peamenüü)
+
+# ==================================================
+# KORRUTAMISMÄNG
+# ==================================================
+
+praegune_tase = 1
+õiged = 0
+elud = 3
+a = 1
+b = 1
+vastus = 1
+sisestus = None
+
+def alusta_taset(tase):
+    global praegune_tase, õiged, elud
+
+    praegune_tase = tase
+    õiged = 0
+    elud = 3
+    uus_küsimus()
+
+def uus_küsimus():
+    global a, b, vastus, sisestus
+
+    puhasta()
+
+    a = random.randint(1, 10)
+    b = random.randint(1, 10)
+    vastus = a * b
+
+    pealkiri(f"MAAILM {praegune_tase}")
+    joonista_kangelane()
+
+    tk.Label(
+        ROOT,
+        text=f"{a} × {b} = ?",
+        font=("Consolas", 40, "bold"),
+        bg=TAUST,
+        fg=VALGE
+    ).pack(pady=5)
+
+    sisestus = tk.Entry(
+        ROOT,
+        font=("Consolas", 25),
+        justify="center",
+        width=10
+    )
+    sisestus.pack(pady=8)
+    sisestus.focus_set()
+
+    tk.Button(
+        ROOT,
+        text="VASTA",
+        command=kontrolli,
+        font=FONT,
+        bg="#23864e",
+        fg=VALGE,
+        width=15
+    ).pack(pady=7)
+
+    sisestus.bind("<Return>", lambda event: kontrolli())
+
+    info(f"Õigeid: {õiged}/10", ROHELINE)
+    info(f"Elud: {elud}", PUNANE)
+    info(f"Mündid: {data['mündid']}", KOLLANE)
+
+    nupp("LAHKU MÄNGUST", maailmakaart)
+
+def kontrolli():
+    global õiged, elud
+
+    try:
+        kasutaja = int(sisestus.get())
+    except (ValueError, AttributeError):
+        messagebox.showwarning(
+            "Vastus puudub",
+            "Kirjuta palun vastuseks number!"
+        )
+        return
+
+    if kasutaja == vastus:
+        õiged += 1
+        data["punktid"] += 10
+        data["mündid"] += 5
+
+        salvesta()
+
+        if õiged >= 10:
+            lõpeta_tase()
+            return
+
+        uus_küsimus()
+
+    else:
+        elud -= 1
+
+        if elud <= 0:
+            mäng_läbi()
+            return
+
+        messagebox.showinfo(
+            "Vale vastus",
+            f"Õige vastus oli {vastus}."
+        )
+        uus_küsimus()
+
+# ==================================================
+# TASEME LÕPETAMINE
+# ==================================================
+
+def lõpeta_tase():
+    järgmine = praegune_tase + 1
+
+    if järgmine <= 5:
+        data["tase"] = max(data["tase"], järgmine)
+
+    data["mündid"] += 25
+    salvesta()
+
+    puhasta()
+    pealkiri("TASE LÄBITUD!")
+    info("Suurepärane töö!", ROHELINE)
+    info("+25 MÜNTI!", KOLLANE)
+    info(f"Punkte: {data['punktid']}")
+    joonista_kangelane()
+
+    nupp("JÄTKA", maailmakaart)
+    nupp("PEAMENÜÜ", peamenüü)
+
+# ==================================================
+# MÄNG LÄBI
+# ==================================================
+
+def mäng_läbi():
+    salvesta()
+    puhasta()
+
+    pealkiri("MÄNG LÄBI!")
+    info("Elud said otsa.", PUNANE)
+    info(f"Punktid: {data['punktid']}")
+    info(f"Mündid: {data['mündid']}", KOLLANE)
+
+    nupp(
+        "PROOVI UUESTI",
+        lambda: alusta_taset(praegune_tase)
+    )
+    nupp("PEAMENÜÜ", peamenüü)
+
+# ==================================================
+# TULEMUSED
+# ==================================================
+
+def tulemused():
+    puhasta()
+    pealkiri("SINU TULEMUSED")
+
+    info(f"Punktid: {data['punktid']}", ROHELINE)
+    info(f"Mündid: {data['mündid']}", KOLLANE)
+    info(f"Avatud tase: {data['tase']}")
+    info(f"Kostüüm: {data['kostuum']}")
+    info(
+        f"Kostüüme omatud: {len(data['kostüümid'])}/26",
+        ROHELINE
+    )
+
+    joonista_kangelane()
+    nupp("TAGASI", peamenüü)
+
+# ==================================================
+# KÄIVITAMINE
+# ==================================================
+
+peamenüü()
+ROOT.mainloop()
